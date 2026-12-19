@@ -1,0 +1,178 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidReliabilityTag(tag) {
+      return tag in ['VERIFIED', 'DEVELOPING', 'ALLEGATION', 'OPINION'];
+    }
+
+    function isValidApprovalStatus(status) {
+      return status in ['PENDING', 'APPROVED', 'NEEDS_CORRECTION', 'DUPLICATE_HIDDEN'];
+    }
+
+    function isValidBookmark(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.articleKey is string && data.articleKey.size() >= 1 && data.articleKey.size() <= 200 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 500 &&
+        data.summaryDari is string && data.summaryDari.size() <= 2500 &&
+        data.summaryPashto is string && data.summaryPashto.size() <= 2500 &&
+        data.sourceUrl is string && data.sourceUrl.size() >= 1 && data.sourceUrl.size() <= 1000 &&
+        data.publisher is string && data.publisher.size() >= 1 && data.publisher.size() <= 200 &&
+        data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 80 &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000)) &&
+        (!('imageAttribution' in data) || (data.imageAttribution is string && data.imageAttribution.size() <= 400)) &&
+        data.publishedAtEpoch is int && data.publishedAtEpoch >= 0 &&
+        data.reliabilityTag is string && isValidReliabilityTag(data.reliabilityTag) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNewsSource(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.feedUrl is string && data.feedUrl.size() >= 8 && data.feedUrl.size() <= 1000 &&
+        data.language is string && data.language in ['en', 'fa', 'ps'] &&
+        data.enabled is bool &&
+        data.attributionPolicy is string && data.attributionPolicy.size() <= 400 &&
+        data.defaultCategoryId is string && data.defaultCategoryId.size() >= 1 && data.defaultCategoryId.size() <= 80 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCategory(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 &&
+        data.labelDari is string && data.labelDari.size() >= 1 && data.labelDari.size() <= 120 &&
+        data.labelPashto is string && data.labelPashto.size() >= 1 && data.labelPashto.size() <= 120 &&
+        data.labelEnglish is string && data.labelEnglish.size() >= 1 && data.labelEnglish.size() <= 120 &&
+        data.enabled is bool &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEditorialOverride(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.articleKey is string && data.articleKey.size() >= 1 && data.articleKey.size() <= 200 &&
+        (!('headlineDari' in data) || (data.headlineDari is string && data.headlineDari.size() <= 500)) &&
+        (!('headlinePashto' in data) || (data.headlinePashto is string && data.headlinePashto.size() <= 500)) &&
+        (!('summaryDari' in data) || (data.summaryDari is string && data.summaryDari.size() <= 2500)) &&
+        (!('summaryPashto' in data) || (data.summaryPashto is string && data.summaryPashto.size() <= 2500)) &&
+        data.approvalStatus is string && isValidApprovalStatus(data.approvalStatus) &&
+        data.translationReviewed is bool &&
+        data.imageAttributionVerified is bool &&
+        data.reliabilityTag is string && isValidReliabilityTag(data.reliabilityTag) &&
+        (!('editorialNote' in data) || (data.editorialNote is string && data.editorialNote.size() <= 1000)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUpdateLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.status is string && data.status in ['SUCCESS', 'PARTIAL', 'FAILED'] &&
+        data.fetchedCount is int && data.fetchedCount >= 0 && data.fetchedCount <= 10000 &&
+        data.newArticlesCount is int && data.newArticlesCount >= 0 && data.newArticlesCount <= 10000 &&
+        data.duplicatesSkipped is int && data.duplicatesSkipped >= 0 && data.duplicatesSkipped <= 10000 &&
+        data.sourcesChecked is int && data.sourcesChecked >= 0 && data.sourcesChecked <= 1000 &&
+        data.message is string && data.message.size() <= 1000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/bookmarks/{bookmarkId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(bookmarkId);
+      allow create: if isOwner(userId) && isValidId(bookmarkId) &&
+        incoming().keys().hasAll(['userId', 'articleKey', 'title', 'summaryDari', 'summaryPashto', 'sourceUrl', 'publisher', 'categoryId', 'publishedAtEpoch', 'reliabilityTag', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'articleKey', 'title', 'summaryDari', 'summaryPashto', 'sourceUrl', 'publisher', 'categoryId', 'imageUrl', 'imageAttribution', 'publishedAtEpoch', 'reliabilityTag', 'createdAt', 'updatedAt']) &&
+        isValidBookmark(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(bookmarkId) &&
+        isValidBookmark(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().articleKey == existing().articleKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summaryDari', 'summaryPashto', 'sourceUrl', 'publisher', 'categoryId', 'imageUrl', 'imageAttribution', 'publishedAtEpoch', 'reliabilityTag', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(bookmarkId);
+    }
+
+    match /users/{userId}/newsSources/{sourceId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(sourceId);
+      allow create: if isOwner(userId) && isValidId(sourceId) &&
+        incoming().keys().hasAll(['userId', 'name', 'feedUrl', 'language', 'enabled', 'attributionPolicy', 'defaultCategoryId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'name', 'feedUrl', 'language', 'enabled', 'attributionPolicy', 'defaultCategoryId', 'createdAt', 'updatedAt']) &&
+        isValidNewsSource(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(sourceId) &&
+        isValidNewsSource(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'feedUrl', 'language', 'enabled', 'attributionPolicy', 'defaultCategoryId', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(sourceId);
+    }
+
+    match /users/{userId}/categories/{categoryId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(categoryId);
+      allow create: if isOwner(userId) && isValidId(categoryId) &&
+        incoming().keys().hasAll(['userId', 'slug', 'labelDari', 'labelPashto', 'labelEnglish', 'enabled', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'slug', 'labelDari', 'labelPashto', 'labelEnglish', 'enabled', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        isValidCategory(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(categoryId) &&
+        isValidCategory(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'labelDari', 'labelPashto', 'labelEnglish', 'enabled', 'sortOrder', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(categoryId);
+    }
+
+    match /users/{userId}/editorialOverrides/{overrideId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(overrideId);
+      allow create: if isOwner(userId) && isValidId(overrideId) &&
+        incoming().keys().hasAll(['userId', 'articleKey', 'approvalStatus', 'translationReviewed', 'imageAttributionVerified', 'reliabilityTag', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'articleKey', 'headlineDari', 'headlinePashto', 'summaryDari', 'summaryPashto', 'approvalStatus', 'translationReviewed', 'imageAttributionVerified', 'reliabilityTag', 'editorialNote', 'createdAt', 'updatedAt']) &&
+        isValidEditorialOverride(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(overrideId) &&
+        isValidEditorialOverride(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().articleKey == existing().articleKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['headlineDari', 'headlinePashto', 'summaryDari', 'summaryPashto', 'approvalStatus', 'translationReviewed', 'imageAttributionVerified', 'reliabilityTag', 'editorialNote', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(overrideId);
+    }
+
+    match /users/{userId}/updateLogs/{logId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow create: if isOwner(userId) && isValidId(logId) &&
+        incoming().keys().hasAll(['userId', 'status', 'fetchedCount', 'newArticlesCount', 'duplicatesSkipped', 'sourcesChecked', 'message', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'status', 'fetchedCount', 'newArticlesCount', 'duplicatesSkipped', 'sourcesChecked', 'message', 'createdAt']) &&
+        isValidUpdateLog(incoming(), userId);
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+  }
+}

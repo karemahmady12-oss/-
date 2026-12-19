@@ -1,0 +1,6 @@
+{
+  "name": "Afghan News",
+  "description": "Bilingual Dari and Pashto Afghan news platform with Afghanistan Solar Hijri calendar, live RSS collection, offline reading, and secure admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

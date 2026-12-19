@@ -1,0 +1,122 @@
+{
+  "entities": {
+    "CloudBookmark": {
+      "title": "CloudBookmark",
+      "description": "User-saved Afghan News article synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "articleKey": { "type": "string", "description": "Stable deduplication hash of the original article URL" },
+        "title": { "type": "string", "description": "Article headline" },
+        "summaryDari": { "type": "string", "description": "Original concise summary in Dari" },
+        "summaryPashto": { "type": "string", "description": "Original concise summary in Pashto" },
+        "sourceUrl": { "type": "string", "description": "Original publisher article URL" },
+        "publisher": { "type": "string", "description": "Original publisher name" },
+        "categoryId": { "type": "string", "description": "Assigned Afghan News category slug" },
+        "imageUrl": { "type": "string", "description": "Optional authorized photograph URL" },
+        "imageAttribution": { "type": "string", "description": "Optional image source attribution" },
+        "publishedAtEpoch": { "type": "integer", "description": "Original RSS publication epoch milliseconds" },
+        "reliabilityTag": {
+          "type": "string",
+          "enum": ["VERIFIED", "DEVELOPING", "ALLEGATION", "OPINION"]
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "articleKey", "title", "summaryDari", "summaryPashto", "sourceUrl", "publisher", "categoryId", "publishedAtEpoch", "reliabilityTag", "createdAt", "updatedAt"]
+    },
+    "NewsSourceConfig": {
+      "title": "NewsSourceConfig",
+      "description": "Configured authorized RSS or official API news source managed in the Admin Dashboard.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "feedUrl": { "type": "string" },
+        "language": { "type": "string", "enum": ["en", "fa", "ps"] },
+        "enabled": { "type": "boolean" },
+        "attributionPolicy": { "type": "string" },
+        "defaultCategoryId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "name", "feedUrl", "language", "enabled", "attributionPolicy", "defaultCategoryId", "createdAt", "updatedAt"]
+    },
+    "CategoryConfig": {
+      "title": "CategoryConfig",
+      "description": "Bilingual category configuration managed in the Admin Dashboard.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "slug": { "type": "string" },
+        "labelDari": { "type": "string" },
+        "labelPashto": { "type": "string" },
+        "labelEnglish": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "slug", "labelDari", "labelPashto", "labelEnglish", "enabled", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "EditorialOverride": {
+      "title": "EditorialOverride",
+      "description": "Admin approval, correction, translation review, and image attribution check for an article.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "articleKey": { "type": "string" },
+        "headlineDari": { "type": "string" },
+        "headlinePashto": { "type": "string" },
+        "summaryDari": { "type": "string" },
+        "summaryPashto": { "type": "string" },
+        "approvalStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "NEEDS_CORRECTION", "DUPLICATE_HIDDEN"] },
+        "translationReviewed": { "type": "boolean" },
+        "imageAttributionVerified": { "type": "boolean" },
+        "reliabilityTag": { "type": "string", "enum": ["VERIFIED", "DEVELOPING", "ALLEGATION", "OPINION"] },
+        "editorialNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "articleKey", "approvalStatus", "translationReviewed", "imageAttributionVerified", "reliabilityTag", "createdAt", "updatedAt"]
+    },
+    "IngestionLogEntry": {
+      "title": "IngestionLogEntry",
+      "description": "Audit log of an automatic or manual RSS ingestion cycle.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "status": { "type": "string", "enum": ["SUCCESS", "PARTIAL", "FAILED"] },
+        "fetchedCount": { "type": "integer" },
+        "newArticlesCount": { "type": "integer" },
+        "duplicatesSkipped": { "type": "integer" },
+        "sourcesChecked": { "type": "integer" },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "status", "fetchedCount", "newArticlesCount", "duplicatesSkipped", "sourcesChecked", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/CloudBookmark" },
+      "description": "Owner-isolated synced news bookmarks."
+    },
+    "/users/{userId}/newsSources/{sourceId}": {
+      "schema": { "$ref": "#/entities/NewsSourceConfig" },
+      "description": "Owner-isolated RSS news source configurations."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/CategoryConfig" },
+      "description": "Owner-isolated bilingual news categories."
+    },
+    "/users/{userId}/editorialOverrides/{overrideId}": {
+      "schema": { "$ref": "#/entities/EditorialOverride" },
+      "description": "Owner-isolated article review, correction, and attribution records."
+    },
+    "/users/{userId}/updateLogs/{logId}": {
+      "schema": { "$ref": "#/entities/IngestionLogEntry" },
+      "description": "Owner-isolated automatic RSS ingestion logs."
+    }
+  }
+}
